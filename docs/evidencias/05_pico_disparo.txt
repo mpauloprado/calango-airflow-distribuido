@@ -1,0 +1,7 @@
+12:44:18 disparando 5 execuções com espera de 20s
+  pico_124418_2 disparada
+  pico_124418_1 disparada
+  pico_124418_3 disparada
+  pico_124418_5 disparada
+  pico_124418_4 disparada
+12:44:31 fim dos disparos

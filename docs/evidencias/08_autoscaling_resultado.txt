@@ -1,0 +1,24 @@
+Resultado do pico com autoscaler (pico_125130), partindo de 1 worker:
+    run_id     |  state  |  inicio  |   fim    
+---------------+---------+----------+----------
+ pico_125130_1 | success | 12:51:40 | 12:53:37
+ pico_125130_2 | success | 12:51:38 | 12:53:13
+ pico_125130_3 | success | 12:51:40 | 12:53:36
+ pico_125130_4 | success | 12:51:39 | 12:53:14
+ pico_125130_5 | success | 12:51:40 | 12:53:36
+(5 rows)
+
+  state  | tasks | maior_tentativa 
+---------+-------+-----------------
+ success |    20 |               1
+(1 row)
+
+    worker    | tasks | primeira |  ultima  
+--------------+-------+----------+----------
+ 944c4eca7ce4 |     9 | 12:51:40 | 12:53:35
+ a5dc65d2a620 |     3 | 12:53:08 | 12:53:35
+ c1fb0079c734 |     2 | 12:53:08 | 12:53:30
+ 6c3651ad4016 |     2 | 12:53:11 | 12:53:32
+ a5351ff7ac21 |     4 | 12:53:12 | 12:53:37
+(5 rows)
+

@@ -1,0 +1,5 @@
+$ docker compose -f docker-compose-autoscaler.yml up -d --build
+ Container calango-autoscaler-autoscaler-1  Recreate
+ Container calango-autoscaler-autoscaler-1  Recreated
+ Container calango-autoscaler-autoscaler-1  Starting
+ Container calango-autoscaler-autoscaler-1  Started

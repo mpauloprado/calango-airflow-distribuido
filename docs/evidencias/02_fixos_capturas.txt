@@ -1,0 +1,7 @@
+    run_id    | endpoint | registros |  worker  
+--------------+----------+-----------+----------
+ etapa1_fixos | carts    |        14 | worker-2
+ etapa1_fixos | products |        20 | worker-1
+ etapa1_fixos | users    |        10 | worker-3
+(3 rows)
+

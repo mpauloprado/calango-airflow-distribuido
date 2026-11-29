@@ -1,0 +1,139 @@
+# =============================================================================
+# MÁQUINA DO SCHEDULER (nó central)
+# =============================================================================
+# Sobe o que é central no Airflow distribuído. Nenhuma task roda aqui:
+# quem executa são os workers (pasta ../maquina-workers).
+#
+#   postgres           metadados do Airflow (banco "airflow") e dados da Calango (banco "calango")
+#   redis              broker do Celery: a fila "default" onde ficam as tasks esperando um worker
+#   airflow-init       migra o banco e cria o usuário da UI (roda uma vez e termina)
+#   airflow-webserver  UI do Airflow           http://localhost:8080  (admin / admin)
+#   airflow-scheduler  agenda as DAGs e publica as tasks na fila
+#   airflow-flower     painel dos workers      http://localhost:5555
+#
+# Uso (nesta pasta):
+#   docker compose up -d --build     # sobe tudo (constrói a imagem com a DAG)
+#   docker compose down              # derruba (suba esta máquina primeiro e derrube por último)
+#
+# As chaves abaixo são de laboratório e precisam ser IGUAIS nas duas máquinas.
+# =============================================================================
+name: calango-scheduler
+
+x-airflow-common: &airflow-common
+  build: ..
+  image: calango-airflow:1.0
+  environment:
+    AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/0
+    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__CORE__FERNET_KEY: ""
+    AIRFLOW__WEBSERVER__SECRET_KEY: calango-lab-secret
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "false"
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: America/Sao_Paulo
+    AIRFLOW__WEBSERVER__DEFAULT_UI_TIMEZONE: America/Sao_Paulo
+    # Connection do banco da Calango (as tasks rodam nos workers, que também recebem esta variável)
+    AIRFLOW_CONN_CALANGO_DB: postgresql://calango:calango@postgres:5432/calango
+  volumes:
+    - calango-logs:/opt/airflow/logs
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks: [calango-net]
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    ports:
+      - "5432:5432"    # exposto para workers em outra máquina
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U airflow && psql -U airflow -d calango -tAc 'SELECT 1' >/dev/null"]
+      interval: 10s
+      retries: 10
+      start_period: 10s
+    networks: [calango-net]
+
+  redis:
+    image: redis:7.2
+    ports:
+      - "6379:6379"    # exposto para workers em outra máquina
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+    networks: [calango-net]
+
+  airflow-init:
+    <<: *airflow-common
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate
+        airflow users create --username admin --password admin --role Admin \
+          --firstname Admin --lastname Calango --email admin@example.com
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD", "airflow", "jobs", "check", "--job-type", "SchedulerJob", "--local"]
+      interval: 30s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+  airflow-flower:
+    <<: *airflow-common
+    command: celery flower
+    ports:
+      - "5555:5555"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:5555/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    depends_on:
+      airflow-init:
+        condition: service_completed_successfully
+
+volumes:
+  postgres-data:
+  # Logs das tasks: os workers gravam aqui e a UI lê daqui (nome fixo para a outra máquina achar)
+  calango-logs:
+    name: calango-logs
+
+# Rede com nome fixo: os workers (outro projeto Compose) entram nela e acham "postgres" e "redis" pelo nome
+networks:
+  calango-net:
+    name: calango-net

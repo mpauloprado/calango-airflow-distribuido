@@ -1,0 +1,7 @@
+$ docker compose -f docker-compose-dinamico.yml ps
+NAME                               STATUS
+calango-workers-airflow-worker-1   Up About a minute (healthy)
+calango-workers-airflow-worker-2   Up About a minute (healthy)
+calango-workers-airflow-worker-3   Up About a minute (healthy)
+calango-workers-airflow-worker-4   Up About a minute (healthy)
+calango-workers-airflow-worker-5   Up About a minute (healthy)

@@ -1,0 +1,45 @@
+# =============================================================================
+# MÁQUINA DOS WORKERS: AUTOSCALER
+# =============================================================================
+# Container que observa a fila no banco do Airflow e ajusta sozinho a quantidade de workers
+# do projeto calango-workers (docker-compose-dinamico.yml), entre 1 e 5.
+# Lógica em autoscaler/autoscaler.sh.
+#
+# Uso (nesta pasta, com a máquina do scheduler de pé):
+#   docker compose -f docker-compose-dinamico.yml up -d --scale airflow-worker=1
+#   docker compose -f docker-compose-autoscaler.yml up -d --build
+#   docker compose -f docker-compose-autoscaler.yml logs -f        # acompanha as decisões
+#   docker compose -f docker-compose-autoscaler.yml down
+#
+# Projeto separado (calango-autoscaler): escalar os workers não mexe no próprio autoscaler.
+# =============================================================================
+name: calango-autoscaler
+
+services:
+  autoscaler:
+    build: ./autoscaler
+    image: calango-autoscaler:1.0
+    environment:
+      MIN_WORKERS: 1
+      MAX_WORKERS: 5
+      CONCORRENCIA: 2
+      INTERVALO: 10
+      CICLOS_PARA_REDUZIR: 3
+      # banco de metadados do Airflow (máquina do scheduler); só leitura
+      PGHOST: postgres
+      PGUSER: airflow
+      PGPASSWORD: airflow
+      PGDATABASE: airflow
+      TZ: America/Sao_Paulo
+    volumes:
+      # acesso ao Docker desta máquina, para criar e remover containers de worker
+      - /var/run/docker.sock:/var/run/docker.sock
+      # o compose dos workers dinâmicos (só leitura)
+      - ./docker-compose-dinamico.yml:/workers/docker-compose-dinamico.yml:ro
+    restart: unless-stopped
+    networks: [calango-net]
+
+networks:
+  calango-net:
+    external: true
+    name: calango-net

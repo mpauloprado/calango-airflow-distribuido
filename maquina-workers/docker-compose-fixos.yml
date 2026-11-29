@@ -1,0 +1,80 @@
+# =============================================================================
+# MÁQUINA DOS WORKERS: 3 WORKERS FIXOS
+# =============================================================================
+# Cada worker é um serviço com nome próprio (worker-1, worker-2, worker-3).
+# Para ter 4 workers seria preciso copiar um bloco e editar o arquivo: é isso que a versão
+# dinâmica (docker-compose-dinamico.yml) resolve.
+#
+# Pré-requisito: a máquina do scheduler de pé (ela cria a rede, o Postgres, o Redis e a imagem).
+#
+# Uso (nesta pasta):
+#   docker compose -f docker-compose-fixos.yml up -d     # sobe os 3 workers
+#   docker compose -f docker-compose-fixos.yml down      # para e DESTRÓI os containers dos workers
+#
+# Este arquivo e o dinâmico usam o mesmo projeto (calango-workers): derrube um antes de subir o outro.
+# =============================================================================
+name: calango-workers
+
+x-worker: &worker
+  image: calango-airflow:1.0      # a mesma imagem da máquina do scheduler (código da DAG incluído)
+  pull_policy: never
+  command: celery worker -q default
+  environment:
+    AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+    # Em máquinas separadas, "postgres" e "redis" viram o IP da máquina do scheduler
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/0
+    AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres:5432/airflow
+    AIRFLOW__CORE__FERNET_KEY: ""
+    AIRFLOW__WEBSERVER__SECRET_KEY: calango-lab-secret
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: America/Sao_Paulo
+    AIRFLOW_CONN_CALANGO_DB: postgresql://calango:calango@postgres:5432/calango
+    # Quantas tasks cada worker executa ao mesmo tempo
+    AIRFLOW__CELERY__WORKER_CONCURRENCY: 2
+    # Repassa o SIGTERM só para o processo do Celery: ele para de pegar tasks novas
+    # e termina as que estão rodando (warm shutdown) antes de sair
+    DUMB_INIT_SETSID: "0"
+  # Tempo que o Docker espera o worker terminar as tasks antes de forçar a parada
+  stop_grace_period: 10m
+  volumes:
+    - calango-logs:/opt/airflow/logs
+  healthcheck:
+    test: ["CMD-SHELL", 'celery --app airflow.providers.celery.executors.celery_executor.app inspect ping -d "celery@$${HOSTNAME}"']
+    interval: 30s
+    timeout: 10s
+    retries: 5
+    start_period: 30s
+  restart: unless-stopped
+
+services:
+  worker-1:
+    <<: *worker
+    hostname: worker-1
+    networks:
+      calango-net:
+        aliases: [worker-1]
+
+  worker-2:
+    <<: *worker
+    hostname: worker-2
+    networks:
+      calango-net:
+        aliases: [worker-2]
+
+  worker-3:
+    <<: *worker
+    hostname: worker-3
+    networks:
+      calango-net:
+        aliases: [worker-3]
+
+volumes:
+  calango-logs:
+    external: true
+    name: calango-logs
+
+networks:
+  calango-net:
+    external: true
+    name: calango-net

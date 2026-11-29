@@ -1,0 +1,53 @@
+# =============================================================================
+# MÁQUINA DOS WORKERS: WORKERS DINÂMICOS
+# =============================================================================
+# Um serviço só ("airflow-worker") e a quantidade de cópias escolhida na hora com --scale.
+# É este arquivo que o autoscaler (docker-compose-autoscaler.yml) usa para aumentar e diminuir.
+#
+# Uso (nesta pasta):
+#   docker compose -f docker-compose-dinamico.yml up -d --scale airflow-worker=5
+#   docker compose -f docker-compose-dinamico.yml up -d --no-recreate --scale airflow-worker=2
+#       (reduz para 2: os que ficam continuam rodando; os removidos terminam as tasks antes de sair)
+#   docker compose -f docker-compose-dinamico.yml ps
+#   docker compose -f docker-compose-dinamico.yml down
+# =============================================================================
+name: calango-workers
+
+services:
+  airflow-worker:
+    image: calango-airflow:1.0
+    pull_policy: never
+    command: celery worker -q default
+    environment:
+      AIRFLOW__CORE__EXECUTOR: CeleryExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CELERY__BROKER_URL: redis://redis:6379/0
+      AIRFLOW__CELERY__RESULT_BACKEND: db+postgresql://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ""
+      AIRFLOW__WEBSERVER__SECRET_KEY: calango-lab-secret
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DEFAULT_TIMEZONE: America/Sao_Paulo
+      AIRFLOW_CONN_CALANGO_DB: postgresql://calango:calango@postgres:5432/calango
+      AIRFLOW__CELERY__WORKER_CONCURRENCY: 2
+      DUMB_INIT_SETSID: "0"
+    stop_grace_period: 10m
+    volumes:
+      - calango-logs:/opt/airflow/logs
+    healthcheck:
+      test: ["CMD-SHELL", 'celery --app airflow.providers.celery.executors.celery_executor.app inspect ping -d "celery@$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks: [calango-net]
+
+volumes:
+  calango-logs:
+    external: true
+    name: calango-logs
+
+networks:
+  calango-net:
+    external: true
+    name: calango-net

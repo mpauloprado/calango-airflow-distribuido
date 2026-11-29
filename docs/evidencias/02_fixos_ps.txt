@@ -1,0 +1,14 @@
+$ docker compose -f docker-compose-fixos.yml ps
+NAME                         STATUS
+calango-workers-worker-1-1   Up About a minute (healthy)
+calango-workers-worker-2-1   Up About a minute (healthy)
+calango-workers-worker-3-1   Up About a minute (healthy)
+
+$ docker compose -f ../maquina-scheduler/docker-compose.yml ps
+NAME                                    STATUS                     PORTS
+calango-scheduler-airflow-flower-1      Up 3 minutes (healthy)     0.0.0.0:5555->5555/tcp, [::]:5555->5555/tcp, 8080/tcp
+calango-scheduler-airflow-init-1        Exited (0) 3 minutes ago   
+calango-scheduler-airflow-scheduler-1   Up 3 minutes (healthy)     8080/tcp
+calango-scheduler-airflow-webserver-1   Up 3 minutes (healthy)     0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+calango-scheduler-postgres-1            Up 4 minutes (healthy)     0.0.0.0:5432->5432/tcp, [::]:5432->5432/tcp
+calango-scheduler-redis-1               Up 4 minutes (healthy)     0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
