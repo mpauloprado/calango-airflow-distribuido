@@ -1,7 +1,0 @@
-12:51:30 disparando 5 execuções com espera de 20s
-  pico_125130_2 disparada
-  pico_125130_4 disparada
-  pico_125130_1 disparada
-  pico_125130_5 disparada
-  pico_125130_3 disparada
-12:51:41 fim dos disparos
