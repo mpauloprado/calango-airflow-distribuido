@@ -100,8 +100,9 @@ que pegar cada uma roda a função correspondente desse mesmo arquivo, que está
 
 ## Como rodar
 
-Precisa do Docker com Docker Compose. Testei no Linux (Docker 28.5.2 e Compose 2.40.3). As portas
-8080, 5555, 5432 e 6379 precisam estar livres.
+Precisa do Docker com Docker Compose. Testei no Linux (Docker 28.5.2 e Compose 2.40.3) e no Windows
+com Docker Desktop (Docker 28.2.2 e Compose 2.37.1). As portas 8080, 5555, 5432 e 6379 precisam estar
+livres. Os comandos `docker compose` são os mesmos no Linux e no PowerShell.
 
 ```bash
 git clone https://github.com/mpauloprado/calango-airflow-distribuido.git
@@ -171,6 +172,8 @@ captura esperando 20 s):
 ```bash
 sh scripts/pico.sh 5 20
 ```
+
+No Windows, rode o `pico.sh` no Git Bash (ele vem com o Git for Windows), também na raiz do projeto.
 
 No log do autoscaler e no Flower dá para ver os workers subindo para 5 e voltando para 1 depois
 que a fila esvazia.
