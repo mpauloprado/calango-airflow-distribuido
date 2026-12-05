@@ -108,23 +108,24 @@ git clone https://github.com/mpauloprado/calango-airflow-distribuido.git
 cd calango-airflow-distribuido
 ```
 
+Todos os comandos abaixo são rodados nessa pasta, a raiz do projeto (`calango-airflow-distribuido`).
+O `-f` aponta para o compose de cada máquina, então não é preciso entrar nas subpastas.
+
 A máquina do scheduler sobe sempre primeiro, porque ela constrói a imagem e cria a rede e o volume
 de logs:
 
 ```bash
-cd maquina-scheduler
-docker compose up -d --build
-docker compose ps        # esperar os serviços ficarem healthy
+docker compose -f maquina-scheduler/docker-compose.yml up -d --build
+docker compose -f maquina-scheduler/docker-compose.yml ps     # esperar os serviços ficarem healthy
 ```
 
 Airflow: http://localhost:8080 (admin / admin). Flower: http://localhost:5555.
 
-Os comandos de workers abaixo são rodados na pasta `maquina-workers`.
-
 ### Etapa 1: 3 workers fixos
 
 ```bash
-docker compose -f docker-compose-fixos.yml up -d
+docker compose -f maquina-workers/docker-compose-fixos.yml up -d
+docker compose -f maquina-workers/docker-compose-fixos.yml ps
 ```
 
 Dispare a DAG `calango_fakestore` pela UI (Trigger). No Flower aparecem os 3 workers e as três
@@ -133,20 +134,21 @@ capturas rodando em workers diferentes.
 ### Etapa 2: parar e destruir os workers
 
 ```bash
-docker compose -f docker-compose-fixos.yml down
+docker compose -f maquina-workers/docker-compose-fixos.yml down
 docker ps -a --filter name=calango-workers      # lista vazia
 ```
 
 ### Etapa 3: workers dinâmicos, subindo 5
 
 ```bash
-docker compose -f docker-compose-dinamico.yml up -d --scale airflow-worker=5
+docker compose -f maquina-workers/docker-compose-dinamico.yml up -d --scale airflow-worker=5
+docker compose -f maquina-workers/docker-compose-dinamico.yml ps
 ```
 
 ### Etapa 4: reduzir para 2 sem derrubar os serviços
 
 ```bash
-docker compose -f docker-compose-dinamico.yml up -d --no-recreate --scale airflow-worker=2
+docker compose -f maquina-workers/docker-compose-dinamico.yml up -d --no-recreate --scale airflow-worker=2
 ```
 
 O `--no-recreate` mantém os workers 1 e 2 rodando sem reiniciar, e o resto do Airflow não é
@@ -158,13 +160,13 @@ de sair (o `stop_grace_period: 10m` dá até 10 minutos para isso).
 Deixe 1 worker e suba o autoscaler:
 
 ```bash
-docker compose -f docker-compose-dinamico.yml up -d --no-recreate --scale airflow-worker=1
-docker compose -f docker-compose-autoscaler.yml up -d --build
-docker compose -f docker-compose-autoscaler.yml logs -f      # mostra as decisões
+docker compose -f maquina-workers/docker-compose-dinamico.yml up -d --no-recreate --scale airflow-worker=1
+docker compose -f maquina-workers/docker-compose-autoscaler.yml up -d --build
+docker compose -f maquina-workers/docker-compose-autoscaler.yml logs -f      # mostra as decisões
 ```
 
-Em outro terminal, na raiz do projeto, simule o pico (5 execuções ao mesmo tempo, cada captura
-esperando 20 s):
+Em outro terminal, também na raiz do projeto, simule o pico (5 execuções ao mesmo tempo, cada
+captura esperando 20 s):
 
 ```bash
 sh scripts/pico.sh 5 20
@@ -188,20 +190,17 @@ A explicação completa, com as alternativas que considerei, está no relatório
 ### Ver os dados gravados
 
 ```bash
-cd maquina-scheduler
-docker compose exec postgres psql -U calango -d calango -c "SELECT * FROM marketplace.capturas ORDER BY capturado_em DESC LIMIT 10;"
+docker compose -f maquina-scheduler/docker-compose.yml exec postgres psql -U calango -d calango -c "SELECT * FROM marketplace.capturas ORDER BY capturado_em DESC LIMIT 10;"
 ```
 
 ### Parar tudo
 
-Na pasta `maquina-workers`:
+Primeiro o autoscaler e os workers, e a máquina do scheduler por último:
 
 ```bash
-docker compose -f docker-compose-autoscaler.yml down
-docker compose -f docker-compose-dinamico.yml down
+docker compose -f maquina-workers/docker-compose-autoscaler.yml down
+docker compose -f maquina-workers/docker-compose-dinamico.yml down
+docker compose -f maquina-scheduler/docker-compose.yml down       # com -v apaga também os dados
 ```
-
-Depois na pasta `maquina-scheduler`, por último: `docker compose down` (ou `docker compose down -v`
-para apagar os dados).
 
 As senhas e chaves dos composes são de laboratório.
