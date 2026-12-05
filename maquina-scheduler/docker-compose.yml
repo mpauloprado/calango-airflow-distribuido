@@ -20,8 +20,9 @@
 name: calango-scheduler
 
 x-airflow-common: &airflow-common
-  build: ..
+  # A imagem é construída só pelo airflow-init (veja abaixo); os outros serviços usam a imagem pronta.
   image: calango-airflow:1.0
+  pull_policy: never
   environment:
     AIRFLOW__CORE__EXECUTOR: CeleryExecutor
     AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@postgres:5432/airflow
@@ -75,6 +76,10 @@ services:
 
   airflow-init:
     <<: *airflow-common
+    # Só este serviço tem "build". Com o build nos quatro serviços, o Docker Desktop (Windows)
+    # constrói a mesma imagem quatro vezes ao mesmo tempo e falha com "image ... already exists".
+    build: ..
+    pull_policy: build
     command:
       - bash
       - -c

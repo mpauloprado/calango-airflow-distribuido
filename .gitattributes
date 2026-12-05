@@ -1,0 +1,3 @@
+# Scripts shell sempre com quebra de linha do Linux (LF), mesmo clonando no Windows.
+# Com CRLF o sh do container não roda o autoscaler.sh nem o pico.sh.
+*.sh text eol=lf
