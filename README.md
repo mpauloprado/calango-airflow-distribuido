@@ -146,6 +146,9 @@ docker compose -f maquina-workers/docker-compose-dinamico.yml up -d --scale airf
 docker compose -f maquina-workers/docker-compose-dinamico.yml ps
 ```
 
+Os workers só aparecem no Flower depois de iniciar o Celery. No Linux leva menos de um minuto; no
+Windows, com 5 workers subindo juntos, levou uns 3 minutos até todos ficarem healthy.
+
 ### Etapa 4: reduzir para 2 sem derrubar os serviços
 
 ```bash
