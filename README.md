@@ -149,6 +149,17 @@ docker compose -f maquina-workers/docker-compose-dinamico.yml ps
 Os workers só aparecem no Flower depois de iniciar o Celery. No Linux leva menos de um minuto; no
 Windows, com 5 workers subindo juntos, levou uns 3 minutos até todos ficarem healthy.
 
+Com os 5 no Flower, dispare o pico para ocupar todos eles (5 execuções ao mesmo tempo, cada captura
+esperando 20 s):
+
+```bash
+sh scripts/pico.sh 5 20
+```
+
+No Windows, rode o `pico.sh` no Git Bash (ele vem com o Git for Windows), também na raiz do
+projeto. No Flower os 5 workers ficam com as 2 vagas ocupadas. Faça a etapa 4 logo em seguida,
+com essas tasks ainda rodando.
+
 ### Etapa 4: reduzir para 2 sem derrubar os serviços
 
 ```bash
@@ -169,14 +180,12 @@ docker compose -f maquina-workers/docker-compose-autoscaler.yml up -d --build
 docker compose -f maquina-workers/docker-compose-autoscaler.yml logs -f      # mostra as decisões
 ```
 
-Em outro terminal, também na raiz do projeto, simule o pico (5 execuções ao mesmo tempo, cada
-captura esperando 20 s):
+Em outro terminal, também na raiz do projeto (no Windows, no Git Bash), dispare o mesmo pico da
+etapa 3:
 
 ```bash
 sh scripts/pico.sh 5 20
 ```
-
-No Windows, rode o `pico.sh` no Git Bash (ele vem com o Git for Windows), também na raiz do projeto.
 
 No log do autoscaler e no Flower dá para ver os workers subindo para 5 e voltando para 1 depois
 que a fila esvazia.
